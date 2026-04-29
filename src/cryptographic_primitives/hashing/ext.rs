@@ -26,7 +26,7 @@ use crate::elliptic::curves::{Curve, ECScalar, Point, Scalar};
 ///     .chain_bigint(&BigInt::from(10))
 ///     .result_bigint();
 ///
-/// assert_eq!(hash, BigInt::from_hex("73764f937fbe25092466b417fa66ad9c62607865e1f8151df253aa3a2fd7599b").unwrap());
+/// assert_eq!(hash, BigInt::from_hex("5cb4ab081be7dd7463911bb8600f3bae8b8c706e16441a28c1612510b9b88e0e").unwrap());
 /// ```
 pub trait DigestExt {
     fn input_bigint(&mut self, n: &BigInt);
@@ -87,15 +87,19 @@ where
     D: Digest + Clone,
 {
     fn input_bigint(&mut self, n: &BigInt) {
-        self.update(&n.to_bytes())
+        let byte_len = ((n.bit_length() + 7) >> 3) as u64;
+        self.update(&byte_len.to_be_bytes());
+        self.update(n.to_bytes())
     }
 
     fn input_point<E: Curve>(&mut self, point: &Point<E>) {
-        self.update(&point.to_bytes(false)[..])
+        let point_bytes = &point.to_bytes(false);
+        self.update((point_bytes.len() as u64).to_be_bytes());
+        self.update(&point_bytes);
     }
 
     fn input_scalar<E: Curve>(&mut self, scalar: &Scalar<E>) {
-        self.update(&scalar.to_bigint().to_bytes())
+        self.input_bigint(&scalar.to_bigint())
     }
 
     fn result_bigint(self) -> BigInt {
@@ -183,8 +187,6 @@ mod test {
 
     use super::*;
 
-    // Test Vectors taken from:
-    // https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/secure-hashing#shavs
     #[test]
     fn vector_sha256_test() {
         // Empty Message
@@ -205,7 +207,7 @@ mod test {
             .result_bigint();
         assert_eq!(
             result.to_hex(),
-            "4f44c1c7fbebb6f9601829f3897bfd650c56fa07844be76489076356ac1886a4"
+            "4386204450fe1e4eb4b73cff2c6c1da7023678535184c9feeaa5796945d1f700"
         );
 
         // 2x128 bit messages
@@ -215,7 +217,7 @@ mod test {
             .result_bigint();
         assert_eq!(
             result.to_hex(),
-            "4f44c1c7fbebb6f9601829f3897bfd650c56fa07844be76489076356ac1886a4"
+            "a51917e5774e4b652d93565c077e54443a3961daa06d197a082be5f3914e38c7"
         );
 
         // 512 bit message
@@ -224,13 +226,11 @@ mod test {
             .result_bigint();
         assert_eq!(
             result.to_hex(),
-            "42e61e174fbb3897d6dd6cef3dd2802fe67b331953b06114a65c772859dfc1aa"
+            "cff8377e4cbe6666869625d270220669cc00983baa0cecaed614b4da37fd1c82"
         );
     }
 
     #[test]
-    // Test Vectors taken from:
-    // https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/secure-hashing#shavs
     fn vector_sha512_test() {
         // Empty message
         let result: BigInt = Sha512::new().result_bigint();
@@ -256,7 +256,7 @@ mod test {
             .result_bigint();
         assert_eq!(
             result.to_hex(),
-            "46e46623912b3932b8d662ab42583423843206301b58bf20ab6d76fd47f1cbbcf421df536ecd7e56db5354e7e0f98822d2129c197f6f0f222b8ec5231f3967d"
+            "12bc4062ac80ac018b1c0a5ab16e51e20bc038e89056941dccf3c7cd8863480f66c2eab5ec0275d32499b97e5feb99c4eb2ff49a665b2b93186683fbe8043000"
         );
 
         // 512 bit message
@@ -266,7 +266,7 @@ mod test {
             .result_bigint();
         assert_eq!(
             result.to_hex(),
-            "46e46623912b3932b8d662ab42583423843206301b58bf20ab6d76fd47f1cbbcf421df536ecd7e56db5354e7e0f98822d2129c197f6f0f222b8ec5231f3967d"
+            "aa061deed7f0b7820fd2a31d9cfbe19dd72a06e370d771810c10d1fb807305f8b9607ef59370dc800be3434b35b3148b832737ad743b689b5b9f1fff8890e0ee"
         );
 
         // 1024 bit message
@@ -275,7 +275,7 @@ mod test {
             .result_bigint();
         assert_eq!(
             result.to_hex(),
-            "a21b1077d52b27ac545af63b32746c6e3c51cb0cb9f281eb9f3580a6d4996d5c9917d2a6e484627a9d5a06fa1b25327a9d710e027387fc3e07d7c4d14c6086cc"
+            "d7771be2920dd574044053618edd6f960a0f263f25966159821f415112b3c51d55a954bccb1dadf7b42fe9329ce125226087c1cf1d693ceda1ed51066e7c56e"
         );
     }
 
