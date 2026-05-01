@@ -9,6 +9,7 @@ use std::marker::PhantomData;
 
 use digest::Digest;
 
+use crate::cryptographic_primitives::hashing::DigestExt;
 use crate::arithmetic::traits::*;
 use crate::BigInt;
 
@@ -26,11 +27,10 @@ impl<H: Digest + Clone> Commitment<BigInt> for HashCommitment<H> {
         message: &BigInt,
         blinding_factor: &BigInt,
     ) -> BigInt {
-        let digest_result = H::new()
-            .chain(message.to_bytes())
-            .chain(blinding_factor.to_bytes())
-            .finalize();
-        BigInt::from_bytes(digest_result.as_ref())
+        H::new()
+            .chain_bigint(message)
+            .chain_bigint(blinding_factor)
+            .result_bigint()
     }
 
     fn create_commitment(message: &BigInt) -> (BigInt, BigInt) {
@@ -109,8 +109,10 @@ mod tests {
             &BigInt::zero(),
         );
         let message2 = message.to_bytes();
+        digest.update(&(message.bit_length() as u64).to_be_bytes());
         digest.update(&message2);
         let bytes_blinding_factor = &BigInt::zero().to_bytes();
+        digest.update(&(BigInt::zero().bit_length() as u64).to_be_bytes());
         digest.update(&bytes_blinding_factor);
         let hash_result = BigInt::from_bytes(digest.finalize().as_ref());
         assert_eq!(&commitment, &hash_result);
